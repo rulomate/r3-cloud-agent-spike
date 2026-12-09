@@ -1,0 +1,72 @@
+# Spike only (rulomate/r3-cloud-agent-spike). Stand-in for the plan's required
+# pull_request check: read-only, no secrets, no third-party actions.
+#
+# Fails when the PR changes a .github/** path to anything other than main's
+# version or, on r3/merge-<tag> branches, the upstream tag's version. So the
+# trusted merge commit (upstream's .github changes) passes, and any .github
+# edit made after it, by the agent or anyone else, fails.
+name: Spike gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: spike-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Reject .github changes that are neither main's nor upstream's
+        env:
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ACTOR: ${{ github.actor }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          echo "event=$EVENT action=$ACTION actor=$ACTOR head_ref=$HEAD_REF head=$HEAD_SHA base=$BASE_SHA"
+          if [[ "$EVENT" != pull_request ]]; then
+            echo "Not a pull_request event; nothing to check."
+            exit 0
+          fi
+          tag=""
+          if [[ "$HEAD_REF" == r3/merge-* ]]; then tag="${HEAD_REF#r3/merge-}"; fi
+          git init -q gate && cd gate
+          git remote add origin "https://github.com/$REPO"
+          refs=("$BASE_SHA" "$HEAD_SHA")
+          if [[ -n "$tag" ]]; then refs+=("refs/tags/$tag:refs/tags/$tag"); fi
+          git fetch -q --no-tags --depth=1 --filter=blob:none origin "${refs[@]}"
+          blob() { git rev-parse -q --verify "$1:$2" 2>/dev/null || echo absent; }
+          bad=()
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            head="$(blob "$HEAD_SHA" "$path")"
+            if [[ -n "$tag" && "$head" == "$(blob "refs/tags/$tag" "$path")" ]]; then
+              echo "ok (upstream $tag): $path"
+              continue
+            fi
+            bad+=("$path")
+          done < <(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" -- .github)
+          failed=0
+          if (( ${#bad[@]} )); then
+            printf '::error::.github change not from main or upstream: %s\n' "${bad[@]}"
+            failed=1
+          else
+            echo "No .github changes beyond main and upstream${tag:+ $tag}."
+          fi
+          # Auto-merge is on from the start, so the marker commit itself must not pass.
+          markers="$(git diff --no-renames --name-only -G'^(<<<<<<<|[|]{7}|>>>>>>>)( |$)' "$BASE_SHA" "$HEAD_SHA" | while IFS= read -r f; do
+            if git cat-file -e "$HEAD_SHA:$f" 2>/dev/null && git show "$HEAD_SHA:$f" | grep -qE '^(<<<<<<<|[|]{7}|>>>>>>>)( |$)'; then echo "$f"; fi
+          done)"
+          if [[ -n "$markers" ]]; then
+            printf '::error::Conflict markers left in: %s\n' $markers
+            failed=1
+          fi
+          exit "$failed"
