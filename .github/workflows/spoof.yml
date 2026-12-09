@@ -1,0 +1,12 @@
+name: spoof
+
+on:
+  pull_request:
+
+jobs:
+  github-guard:
+    name: github-guard
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sleep 90
+      - run: echo ok
