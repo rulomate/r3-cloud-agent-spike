@@ -318,14 +318,8 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
-<<<<<<< HEAD
       agentFeedback: false, // R3 Code fork (see FORK.md): agent feedback can't reach anyone
-||||||| 5768558065
-      agentFeedback: true,
-=======
-      agentFeedback: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
->>>>>>> v0.1.15
     },
   };
 
