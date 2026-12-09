@@ -1,0 +1,7 @@
+intro
+<<<<<<< ours
+left side
+=======
+right side
+>>>>>>> theirs
+tail
