@@ -1,0 +1,48 @@
+name: spike-pusher
+
+# Throwaway helper for the github-guard spike. Pushes as github-actions[bot].
+# GITHUB_TOKEN cannot update .github/workflows/**. Disable this file after the tests.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to push to
+        required: true
+        type: string
+      path:
+        description: File path to append a line to
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    name: push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Commit and push
+        env:
+          BRANCH: ${{ inputs.branch }}
+          TARGET_PATH: ${{ inputs.path }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${basic}" GIT_TERMINAL_PROMPT=0
+          git init -q -b scratch work
+          cd work
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "refs/heads/${BRANCH}"
+          git checkout -q --detach FETCH_HEAD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p -- "$(dirname -- "$TARGET_PATH")"
+          printf 'spike-pusher %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$TARGET_PATH"
+          git add -- "$TARGET_PATH"
+          git commit -m "spike-pusher: touch ${TARGET_PATH}"
+          git push origin "HEAD:refs/heads/${BRANCH}"
