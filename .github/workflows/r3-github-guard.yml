@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  TRUSTED_LOGIN: rulomate
+  TRUSTED_LOGIN: raulgg
   APPROVAL_LABEL: github-changes-ok
   UPSTREAM_REPO: pingdotgg/t3code
 
