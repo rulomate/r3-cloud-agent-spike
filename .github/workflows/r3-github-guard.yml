@@ -75,7 +75,7 @@ jobs:
           elif [[ -s bad.txt ]]; then
             push_ts=
             for i in 1 2 3 4 5 6; do
-              push_ts=$(gh api --paginate "repos/${REPO}/activity" -f "ref=refs/heads/${HEAD_REF}" -f per_page=100 \
+              push_ts=$(gh api --paginate --method GET "repos/${REPO}/activity" -f "ref=refs/heads/${HEAD_REF}" -f per_page=100 \
                 --jq ".[] | select((.after // \"\") | ascii_downcase == \"${HEAD_SHA}\") | .timestamp" \
                 | jq -Rs 'split("\n") | map(select(length > 0)) | if length == 0 then empty else max_by(gsub("\\.[0-9]+"; "") | fromdateiso8601) end')
               [[ -n $push_ts ]] && break || [[ $i -lt 6 ]] && sleep 10
